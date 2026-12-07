@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pulzar-net/perses-panel-preview/main/sample.schema.json",
+  "timeRange": { "start": "2026-01-07T00:00:00Z", "end": "2026-01-07T06:00:00Z" },
+  "panel": {
+    "kind": "Panel",
+    "spec": {
+      "display": { "name": "Chamber temperature" },
+      "plugin": {
+        "kind": "PulzrGaugePanel",
+        "spec": {
+          "format": { "unit": "fahrenheit", "decimalPlaces": 1 },
+          "min": 40,
+          "max": 100,
+          "legend": { "show": false },
+          "zones": {
+            "below": { "name": "Too cool", "color": "#2a78d6" },
+            "inside": { "name": "In range", "color": "#2e9d5b" },
+            "above": { "name": "Too warm", "color": "#d64545" }
+          }
+        }
+      }
+    }
+  },
+  "queries": [
+    {
+      "series": [
+        { "name": "Chamber", "points": [74.1] },
+        { "name": "band lo", "labels": { "band": "lo" }, "points": [71.6] },
+        { "name": "band hi", "labels": { "band": "hi" }, "points": [78.8] }
+      ]
+    }
+  ]
+}

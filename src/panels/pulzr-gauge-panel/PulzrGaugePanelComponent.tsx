@@ -1,0 +1,237 @@
+import { Box, Stack, Tooltip, Typography, useTheme } from '@mui/material';
+import type { FormatOptions } from '@perses-dev/components';
+import { EChart, formatValue, useChartsTheme } from '@perses-dev/components';
+import { GaugeChart } from 'echarts/charts';
+import { use as registerECharts } from 'echarts/core';
+import { CanvasRenderer } from 'echarts/renderers';
+import type { ReactElement } from 'react';
+
+import type { Band } from './gauge';
+import { axisStops, gaugeData, targetOf, zoneOf } from './gauge';
+import type { PulzrGaugePanelProps, ZoneKey } from './pulzr-gauge-panel-types';
+
+registerECharts([GaugeChart, CanvasRenderer]);
+
+// The stock Perses GaugeChart's proportions, so the two look alike side by side.
+const GAUGE_MIN_WIDTH = 90;
+const GAUGE_SMALL_BREAKPOINT = 170;
+const PANEL_PADDING_OFFSET = 20;
+
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+const progressWidthOf = (w: number, h: number): number => clamp(Math.round(Math.min(w, h) * 0.1), 10, 48);
+const titleFontSizeOf = (w: number, h: number): number => clamp(Math.round(Math.min(w, h) * 0.06), 10, 16);
+const valueFontSizeOf = (text: string, w: number, h: number): string =>
+  `clamp(8px, ${Math.min(w, h) / Math.max(text.length, 6)}px, 64px)`;
+
+const DEFAULT_NAMES: Record<ZoneKey, string> = { below: 'Below range', inside: 'In range', above: 'Above range' };
+
+const numbers = { fontFeatureSettings: "'tnum' 1", fontVariantNumeric: 'tabular-nums' } as const;
+
+interface GaugeProps {
+  name: string;
+  value: number | undefined;
+  band?: Band;
+  min: number;
+  max: number;
+  format?: FormatOptions;
+  colors: Record<ZoneKey, string>;
+  names: Record<ZoneKey, string>;
+  showName: boolean;
+  width: number;
+  height: number;
+}
+
+/** What the value is, where it sits against the band, the target and the range. */
+function GaugeTooltip({ name, value, band, format, colors, names }: GaugeProps): ReactElement {
+  const zone = zoneOf(value, band);
+  const rows: Array<[string, string]> = [[name || 'Value', value === undefined ? '—' : formatValue(value, format)]];
+  if (band) {
+    rows.push(['Target', formatValue(targetOf(band), format)]);
+    rows.push(['Range', `${formatValue(band.lo, format)} – ${formatValue(band.hi, format)}`]);
+  }
+  return (
+    <Stack spacing={0.5} sx={{ py: 0.25, minWidth: 160 }}>
+      {zone && (
+        <Stack direction="row" alignItems="center" spacing={0.75}>
+          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colors[zone], flexShrink: 0 }} />
+          <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'inherit' }}>{names[zone]}</Typography>
+        </Stack>
+      )}
+      {rows.map(([label, text]) => (
+        <Stack key={label} direction="row" justifyContent="space-between" spacing={2}>
+          <Typography sx={{ fontSize: 12, color: 'inherit', opacity: 0.75 }}>{label}</Typography>
+          <Typography sx={{ ...numbers, fontSize: 12, color: 'inherit' }}>{text}</Typography>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+/**
+ * One gauge, drawn as the stock GaugeChart draws it: a thick progress arc over a grey track, and a thin outer scale
+ * in the zones' colors with a pointer at the value. The progress arc takes the color of the zone the value is in.
+ */
+function Gauge(props: GaugeProps): ReactElement {
+  const { name, value, band, min, max, format, colors, showName, width, height } = props;
+  const chartsTheme = useChartsTheme();
+  const tooltipStyle = chartsTheme.echartsTheme.tooltip as
+    | { backgroundColor?: string; textStyle?: { color?: string } }
+    | undefined;
+
+  const progressWidth = progressWidthOf(width, height);
+  const text = value === undefined ? '—' : formatValue(value, format);
+  const zone = zoneOf(value, band);
+  const base = {
+    type: 'gauge',
+    center: ['50%', '65%'],
+    startAngle: 200,
+    endAngle: -20,
+    min,
+    max,
+    axisTick: { show: false },
+    splitLine: { show: false },
+    axisLabel: { show: false },
+  };
+  const option =
+    value === undefined
+      ? chartsTheme.noDataOption
+      : {
+          series: [
+            {
+              ...base,
+              radius: '90%',
+              silent: true,
+              progress: { show: true, width: progressWidth, itemStyle: { color: colors[zone ?? 'inside'] } },
+              axisLine: { lineStyle: { color: [[1, 'rgba(127,127,127,0.35)']], width: progressWidth } },
+              pointer: { show: false },
+              anchor: { show: false },
+              title: { show: false },
+              detail: { show: false },
+              data: [{ value: clamp(value, min, max) }],
+            },
+            {
+              ...base,
+              radius: '100%',
+              silent: true,
+              axisLine: {
+                show: true,
+                lineStyle: { width: Math.round(progressWidth * 0.2), color: axisStops(band, min, max, colors) },
+              },
+              pointer: {
+                show: true,
+                icon: width > GAUGE_SMALL_BREAKPOINT ? 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z' : 'none',
+                length: 10,
+                width: 5,
+                offsetCenter: [0, '-49%'],
+                itemStyle: { color: 'auto' },
+              },
+              detail: {
+                show: true,
+                width: '60%',
+                borderRadius: 8,
+                offsetCenter: [0, '-9%'],
+                color: 'inherit',
+                fontSize: valueFontSizeOf(text, width, height),
+                formatter: (): string => text,
+              },
+              data: [
+                {
+                  value: clamp(value, min, max),
+                  name: showName ? name : '',
+                  title: {
+                    show: true,
+                    color: chartsTheme.echartsTheme.textStyle?.color ?? 'inherit',
+                    offsetCenter: [0, '55%'],
+                    overflow: 'truncate',
+                    fontSize: titleFontSizeOf(width, height),
+                    width: width * 0.8,
+                  },
+                },
+              ],
+            },
+          ],
+        };
+
+  return (
+    <Tooltip
+      followCursor
+      enterTouchDelay={0}
+      leaveTouchDelay={4000}
+      title={value === undefined ? '' : <GaugeTooltip {...props} />}
+      slotProps={{
+        tooltip: {
+          sx: {
+            bgcolor: tooltipStyle?.backgroundColor,
+            color: tooltipStyle?.textStyle?.color,
+            px: 1.25,
+            py: 0.75,
+          },
+        },
+      }}
+    >
+      <Box sx={{ width, height }}>
+        <EChart
+          style={{ width, height }}
+          sx={{ padding: `${chartsTheme.container.padding.default}px` }}
+          option={option}
+          theme={chartsTheme.echartsTheme}
+        />
+      </Box>
+    </Tooltip>
+  );
+}
+
+export function PulzrGaugePanelComponent({
+  spec,
+  queryResults,
+  contentDimensions,
+}: PulzrGaugePanelProps): ReactElement | null {
+  const theme = useTheme();
+  const chartsTheme = useChartsTheme();
+  if (!contentDimensions) return null;
+
+  const { values, band } = gaugeData(queryResults, spec.calculation);
+  const min = spec.min ?? 0;
+  const max = spec.max ?? (spec.format?.unit === 'percent-decimal' ? 1 : 100);
+  const colors: Record<ZoneKey, string> = {
+    below: spec.zones?.below?.color ?? theme.palette.info.main,
+    inside: spec.zones?.inside?.color ?? chartsTheme.thresholds.defaultColor,
+    above: spec.zones?.above?.color ?? theme.palette.warning.main,
+  };
+  const names: Record<ZoneKey, string> = {
+    below: spec.zones?.below?.name ?? DEFAULT_NAMES.below,
+    inside: spec.zones?.inside?.name ?? DEFAULT_NAMES.inside,
+    above: spec.zones?.above?.name ?? DEFAULT_NAMES.above,
+  };
+  const shown = values.length ? values : [{ name: '', value: undefined }];
+  const several = shown.length > 1;
+  let width = several ? contentDimensions.width / shown.length - PANEL_PADDING_OFFSET : contentDimensions.width;
+  if (several && width < GAUGE_MIN_WIDTH) width = GAUGE_MIN_WIDTH;
+
+  return (
+    <Stack
+      direction="row"
+      spacing={several ? 2 : 0}
+      justifyContent={several ? 'left' : 'center'}
+      alignItems="center"
+      sx={{ overflowX: several ? 'scroll' : 'auto' }}
+    >
+      {shown.map((series, i) => (
+        <Gauge
+          key={series.name || i}
+          name={series.name}
+          value={series.value}
+          band={band}
+          min={min}
+          max={max}
+          format={spec.format}
+          colors={colors}
+          names={names}
+          showName={spec.legend?.show ?? true}
+          width={width}
+          height={contentDimensions.height}
+        />
+      ))}
+    </Stack>
+  );
+}

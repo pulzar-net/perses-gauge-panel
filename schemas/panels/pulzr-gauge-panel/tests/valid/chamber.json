@@ -1,0 +1,15 @@
+{
+  "kind": "PulzrGaugePanel",
+  "spec": {
+    "calculation": "last-number",
+    "format": { "unit": "fahrenheit", "decimalPlaces": 1 },
+    "min": 40,
+    "max": 100,
+    "legend": { "show": false },
+    "zones": {
+      "below": { "name": "Too cool", "color": "#2a78d6" },
+      "inside": { "name": "In range", "color": "#2e9d5b" },
+      "above": { "name": "Too warm", "color": "#d64545" }
+    }
+  }
+}
