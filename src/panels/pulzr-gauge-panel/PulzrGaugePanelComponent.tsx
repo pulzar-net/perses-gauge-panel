@@ -2,7 +2,7 @@ import { Box, Stack, Tooltip, Typography, useTheme } from '@mui/material';
 import type { FormatOptions } from '@perses-dev/components';
 import { EChart, formatValue, useChartsTheme } from '@perses-dev/components';
 import { GaugeChart } from 'echarts/charts';
-import { use as registerECharts } from 'echarts/core';
+import { color as ecColor, use as registerECharts } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { ReactElement } from 'react';
 
@@ -12,13 +12,15 @@ import type { PulzrGaugePanelProps, ZoneKey } from './pulzr-gauge-panel-types';
 
 registerECharts([GaugeChart, CanvasRenderer]);
 
-// The stock Perses GaugeChart's proportions, so the two look alike side by side.
 const GAUGE_MIN_WIDTH = 90;
-const GAUGE_SMALL_BREAKPOINT = 170;
 const PANEL_PADDING_OFFSET = 20;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
-const progressWidthOf = (w: number, h: number): number => clamp(Math.round(Math.min(w, h) * 0.1), 10, 48);
+const ringWidthOf = (w: number, h: number): number => clamp(Math.round(Math.min(w, h) * 0.07), 6, 28);
+
+/** The scale's stops with the band at full color and the rest faded, so the band stands out on the one arc. */
+const fadedStops = (stops: Array<[number, string]>, inside: string): Array<[number, string]> =>
+  stops.map(([upTo, c]) => [upTo, c === inside ? c : (ecColor.modifyAlpha(c, 0.45) ?? c)]);
 const titleFontSizeOf = (w: number, h: number): number => clamp(Math.round(Math.min(w, h) * 0.06), 10, 16);
 const valueFontSizeOf = (text: string, w: number, h: number): string =>
   `clamp(8px, ${Math.min(w, h) / Math.max(text.length, 6)}px, 64px)`;
@@ -33,6 +35,7 @@ interface GaugeProps {
   band?: Band;
   markers: GaugeValue[];
   markerColor: string;
+  ink: string;
   min: number;
   max: number;
   format?: FormatOptions;
@@ -71,24 +74,23 @@ function GaugeTooltip({ name, value, band, markers, format, colors, names }: Gau
 }
 
 /**
- * One gauge, drawn as the stock GaugeChart draws it: a thick progress arc over a grey track, and a thin outer scale
- * in the zones' colors with a pointer at the value. The progress arc takes the color of the zone the value is in.
+ * One gauge: one arc in the zones' colors (the band full, below and above it faded) with a needle across it at the
+ * value, and a small arrow outside it at each marker. The SDK's board renderer draws the same.
  */
 function Gauge(props: GaugeProps): ReactElement {
-  const { name, value, band, markers, markerColor, min, max, format, colors, showName, width, height } = props;
+  const { name, value, band, markers, markerColor, ink, min, max, format, colors, showName, width, height } = props;
   const chartsTheme = useChartsTheme();
   const tooltipStyle = chartsTheme.echartsTheme.tooltip as
     | { backgroundColor?: string; textStyle?: { color?: string } }
     | undefined;
 
-  const progressWidth = progressWidthOf(width, height);
+  const ringWidth = ringWidthOf(width, height);
   const text = value === undefined ? '—' : formatValue(value, format);
-  const zone = zoneOf(value, band);
   const base = {
     type: 'gauge',
-    center: ['50%', '65%'],
-    startAngle: 200,
-    endAngle: -20,
+    center: ['50%', '62%'],
+    startAngle: 180,
+    endAngle: 0,
     min,
     max,
     axisTick: { show: false },
@@ -101,38 +103,29 @@ function Gauge(props: GaugeProps): ReactElement {
       : {
           series: [
             {
+              // One arc, as the SDK's board draws it: the band in its color, below and above it faded, and a needle
+              // across the arc at the value.
               ...base,
               radius: '90%',
               silent: true,
-              progress: { show: true, width: progressWidth, itemStyle: { color: colors[zone ?? 'inside'] } },
-              axisLine: { lineStyle: { color: [[1, 'rgba(127,127,127,0.35)']], width: progressWidth } },
-              pointer: { show: false },
-              anchor: { show: false },
-              title: { show: false },
-              detail: { show: false },
-              data: [{ value: clamp(value, min, max) }],
-            },
-            {
-              ...base,
-              radius: '100%',
-              silent: true,
+              progress: { show: false },
               axisLine: {
-                show: true,
-                lineStyle: { width: Math.round(progressWidth * 0.2), color: axisStops(band, min, max, colors) },
+                lineStyle: { width: ringWidth, color: fadedStops(axisStops(band, min, max, colors), colors.inside) },
               },
               pointer: {
                 show: true,
-                icon: width > GAUGE_SMALL_BREAKPOINT ? 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z' : 'none',
-                length: 10,
-                width: 5,
-                offsetCenter: [0, '-49%'],
-                itemStyle: { color: 'auto' },
+                icon: 'rect',
+                length: '36%',
+                width: Math.max(3, Math.round(ringWidth * 0.3)),
+                offsetCenter: [0, '-68%'],
+                itemStyle: { color: ink },
               },
+              anchor: { show: false },
               detail: {
                 show: true,
                 width: '60%',
                 borderRadius: 8,
-                offsetCenter: [0, '-9%'],
+                offsetCenter: [0, '24%'],
                 color: 'inherit',
                 fontSize: valueFontSizeOf(text, width, height),
                 formatter: (): string => text,
@@ -157,7 +150,7 @@ function Gauge(props: GaugeProps): ReactElement {
                   {
                     // An arrow just outside the scale, pointing in at each marker's reading.
                     ...base,
-                    radius: '100%',
+                    radius: '90%',
                     silent: true,
                     axisLine: { show: false },
                     progress: { show: false },
@@ -167,9 +160,9 @@ function Gauge(props: GaugeProps): ReactElement {
                     pointer: {
                       show: true,
                       icon: 'path://M0.7,0.7H24.8L12.8,40.8z',
-                      length: 9,
-                      width: 7,
-                      offsetCenter: [0, '-103%'],
+                      length: '13%',
+                      width: Math.max(6, Math.round(ringWidth * 0.8)),
+                      offsetCenter: [0, '-104%'],
                       itemStyle: { color: markerColor },
                     },
                     data: markers
@@ -253,6 +246,7 @@ export function PulzrGaugePanelComponent({
           band={band}
           markers={markers}
           markerColor={theme.palette.text.secondary}
+          ink={theme.palette.text.primary}
           min={min}
           max={max}
           format={spec.format}

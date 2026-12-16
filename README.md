@@ -5,7 +5,7 @@
   <img alt="The PulzrGaugePanel: a chamber temperature gauge, its scale colored below, inside and above a target band" src="https://github.com/pulzar-net/perses-gauge-panel/releases/latest/download/preview-light.png">
 </picture>
 
-`PulzrGaugePanel` is a gauge, drawn with ECharts as the stock Perses `GaugeChart` is and looking the same, measured against a band that can move: a target and its tolerance that follow a recipe, or a low and high from two other fields. Its scale is colored below the band, inside it and above it; the value's arc takes the color of where it sits. Hovering (or tapping) a gauge shows a tooltip naming that zone, the value, the target and the range.
+`PulzrGaugePanel` is a half-circle gauge, drawn with ECharts, measured against a band that can move: a target and its tolerance that follow a recipe, or a low and high from two other fields. Its one arc is colored below the band, inside it and above it (the band full, the rest faded), with a needle across it at the value and the value under it. It looks like the gauge `@pulzr/sdk/board` draws. Hovering (or tapping) a gauge shows a tooltip naming that zone, the value, the target and the range.
 
 ```yaml
 kind: Panel
@@ -32,7 +32,7 @@ spec:
             band: { center: sp.t, spread: sp.t_tol }
 ```
 
-- Each series of the queries is one gauge, its value by `calculation` (any Perses calculation, `last-number` unless set), formatted by `format`. Several series sit side by side, as on the stock gauge.
+- Each series of the queries is one gauge, its value by `calculation` (any Perses calculation, `last-number` unless set), formatted by `format`. Several series sit side by side.
 - The band is the two series labeled `band=lo` and `band=hi`, by the same calculation. The [Pulzr Net datasource](https://github.com/pulzar-net/perses-pulzr-datasource) labels a field query's `band` this way, whether `{center, spread}` (a target ± a tolerance), `{lo, hi}` (two fields) or fixed numbers. Any datasource can do the same.
 - The target in the tooltip is the band's middle: a `{center, spread}` band's center.
 - `zones.below`, `zones.inside` and `zones.above` name and color the three parts of the scale. Unnamed, they are `Below range`, `In range` and `Above range`; uncolored, the theme's info, success and warning colors. A value on an edge is in range.
@@ -43,7 +43,7 @@ spec:
 
 ## Install
 
-Put the archive (`PulzrGaugePanel-<version>.tar.gz`, from the releases) in a folder listed in the Perses server's `plugin.archive_paths`. To embed it, install the npm tarball from the same release: `npm install https://github.com/pulzar-net/perses-gauge-panel/releases/download/v0.2.0/pulzr-perses-gauge-panel-0.2.0.tgz`.
+Put the archive (`PulzrGaugePanel-<version>.tar.gz`, from the releases) in a folder listed in the Perses server's `plugin.archive_paths`. To embed it, install the npm tarball from the same release: `npm install https://github.com/pulzar-net/perses-gauge-panel/releases/download/v0.3.0/pulzr-perses-gauge-panel-0.3.0.tgz`.
 
 ## Development
 
