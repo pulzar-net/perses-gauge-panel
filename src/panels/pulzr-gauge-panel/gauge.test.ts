@@ -22,6 +22,26 @@ describe('gaugeData', () => {
     expect(got.band).toEqual({ lo: 66.2, hi: 69.8 });
   });
 
+  it('takes the markers queries as markers, not gauges', () => {
+    const got = gaugeData(
+      [
+        {
+          data: data(
+            { name: 'Chamber', values: [69.8] },
+            { name: 'lo', values: [64], band: 'lo' },
+            { name: 'hi', values: [75], band: 'hi' },
+          ),
+        },
+        { data: data({ name: 'Outside', values: [42.1] }) },
+      ],
+      undefined,
+      [1],
+    );
+    expect(got.values).toEqual([{ name: 'Chamber', value: 69.8 }]);
+    expect(got.markers).toEqual([{ name: 'Outside', value: 42.1 }]);
+    expect(got.band).toEqual({ lo: 64, hi: 75 });
+  });
+
   it('has no band with only one edge, and takes the calculation', () => {
     const got = gaugeData(
       [{ data: data({ name: 'v', values: [1, 3] }, { name: 'lo', values: [1], band: 'lo' }) }],

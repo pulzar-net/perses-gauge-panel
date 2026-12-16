@@ -16,6 +16,8 @@ spec: close({
 	legend?: close({
 		show?: bool
 	})
+	// Queries, by index, drawn as a small arrow outside every gauge's scale instead of as gauges.
+	markers?: [...int & >=0]
 	// The names and colors of the scale below the band, in it and above it. The band is the
 	// query's two series labeled band=lo and band=hi.
 	zones?: close({

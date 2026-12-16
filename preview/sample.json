@@ -12,6 +12,7 @@
           "min": 40,
           "max": 100,
           "legend": { "show": false },
+          "markers": [1],
           "zones": {
             "below": { "name": "Too cool", "color": "#2a78d6" },
             "inside": { "name": "In range", "color": "#2e9d5b" },
@@ -28,6 +29,7 @@
         { "name": "band lo", "labels": { "band": "lo" }, "points": [71.6] },
         { "name": "band hi", "labels": { "band": "hi" }, "points": [78.8] }
       ]
-    }
+    },
+    { "series": [{ "name": "Outside", "points": [58.3] }] }
   ]
 }

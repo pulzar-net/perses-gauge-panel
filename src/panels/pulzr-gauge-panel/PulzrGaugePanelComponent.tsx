@@ -6,7 +6,7 @@ import { use as registerECharts } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { ReactElement } from 'react';
 
-import type { Band } from './gauge';
+import type { Band, GaugeValue } from './gauge';
 import { axisStops, gaugeData, targetOf, zoneOf } from './gauge';
 import type { PulzrGaugePanelProps, ZoneKey } from './pulzr-gauge-panel-types';
 
@@ -31,6 +31,8 @@ interface GaugeProps {
   name: string;
   value: number | undefined;
   band?: Band;
+  markers: GaugeValue[];
+  markerColor: string;
   min: number;
   max: number;
   format?: FormatOptions;
@@ -42,13 +44,14 @@ interface GaugeProps {
 }
 
 /** What the value is, where it sits against the band, the target and the range. */
-function GaugeTooltip({ name, value, band, format, colors, names }: GaugeProps): ReactElement {
+function GaugeTooltip({ name, value, band, markers, format, colors, names }: GaugeProps): ReactElement {
   const zone = zoneOf(value, band);
   const rows: Array<[string, string]> = [[name || 'Value', value === undefined ? '—' : formatValue(value, format)]];
   if (band) {
     rows.push(['Target', formatValue(targetOf(band), format)]);
     rows.push(['Range', `${formatValue(band.lo, format)} – ${formatValue(band.hi, format)}`]);
   }
+  for (const m of markers) if (m.value !== undefined) rows.push([m.name || 'Marker', formatValue(m.value, format)]);
   return (
     <Stack spacing={0.5} sx={{ py: 0.25, minWidth: 160 }}>
       {zone && (
@@ -72,7 +75,7 @@ function GaugeTooltip({ name, value, band, format, colors, names }: GaugeProps):
  * in the zones' colors with a pointer at the value. The progress arc takes the color of the zone the value is in.
  */
 function Gauge(props: GaugeProps): ReactElement {
-  const { name, value, band, min, max, format, colors, showName, width, height } = props;
+  const { name, value, band, markers, markerColor, min, max, format, colors, showName, width, height } = props;
   const chartsTheme = useChartsTheme();
   const tooltipStyle = chartsTheme.echartsTheme.tooltip as
     | { backgroundColor?: string; textStyle?: { color?: string } }
@@ -149,6 +152,32 @@ function Gauge(props: GaugeProps): ReactElement {
                 },
               ],
             },
+            ...(markers.length
+              ? [
+                  {
+                    // An arrow just outside the scale, pointing in at each marker's reading.
+                    ...base,
+                    radius: '100%',
+                    silent: true,
+                    axisLine: { show: false },
+                    progress: { show: false },
+                    anchor: { show: false },
+                    title: { show: false },
+                    detail: { show: false },
+                    pointer: {
+                      show: true,
+                      icon: 'path://M0.7,0.7H24.8L12.8,40.8z',
+                      length: 9,
+                      width: 7,
+                      offsetCenter: [0, '-103%'],
+                      itemStyle: { color: markerColor },
+                    },
+                    data: markers
+                      .filter((m) => m.value !== undefined)
+                      .map((m) => ({ value: clamp(m.value!, min, max) })),
+                  },
+                ]
+              : []),
           ],
         };
 
@@ -190,7 +219,7 @@ export function PulzrGaugePanelComponent({
   const chartsTheme = useChartsTheme();
   if (!contentDimensions) return null;
 
-  const { values, band } = gaugeData(queryResults, spec.calculation);
+  const { values, markers, band } = gaugeData(queryResults, spec.calculation, spec.markers);
   const min = spec.min ?? 0;
   const max = spec.max ?? (spec.format?.unit === 'percent-decimal' ? 1 : 100);
   const colors: Record<ZoneKey, string> = {
@@ -222,6 +251,8 @@ export function PulzrGaugePanelComponent({
           name={series.name}
           value={series.value}
           band={band}
+          markers={markers}
+          markerColor={theme.palette.text.secondary}
           min={min}
           max={max}
           format={spec.format}

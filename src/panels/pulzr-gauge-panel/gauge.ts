@@ -19,6 +19,8 @@ export interface GaugeValue {
 
 export interface GaugeData {
   values: GaugeValue[];
+  /** The `markers` queries' series: drawn as an arrow on every gauge, not as gauges of their own. */
+  markers: GaugeValue[];
   /** The band, from the series labeled `band=lo` and `band=hi`, when both have a value. */
   band?: Band;
 }
@@ -28,18 +30,25 @@ const num = (v: number | null | undefined): number | undefined =>
 
 /**
  * Each series as one value by `calculation` (`last-number` unless set): a gauge for each series not labeled `band`, and the band from the two
- * that are (lo and hi, in either order).
+ * that are (lo and hi, in either order). The series of the queries indexed in `markers` are markers instead of gauges.
  */
-export function gaugeData(results: Array<{ data: TimeSeriesData }>, calculation?: CalculationType): GaugeData {
+export function gaugeData(
+  results: Array<{ data: TimeSeriesData }>,
+  calculation?: CalculationType,
+  markers: number[] = [],
+): GaugeData {
   const calculate = CalculationsMap[calculation ?? 'last-number'] ?? CalculationsMap['last-number'];
   const values: GaugeValue[] = [];
+  const marks: GaugeValue[] = [];
   const edges: Partial<Record<'lo' | 'hi', number>> = {};
-  for (const result of results) {
+  for (const [i, result] of results.entries()) {
     for (const series of result.data.series) {
       const value = num(calculate(series.values));
       const edge = series.labels?.[BAND_LABEL];
       if (edge === 'lo' || edge === 'hi') {
         if (value !== undefined) edges[edge] = value;
+      } else if (markers.includes(i)) {
+        if (value !== undefined) marks.push({ name: series.formattedName ?? series.name, value });
       } else {
         values.push({ name: series.formattedName ?? series.name, value });
       }
@@ -48,6 +57,7 @@ export function gaugeData(results: Array<{ data: TimeSeriesData }>, calculation?
   const { lo, hi } = edges;
   return {
     values,
+    markers: marks,
     band: lo === undefined || hi === undefined ? undefined : { lo: Math.min(lo, hi), hi: Math.max(lo, hi) },
   };
 }
