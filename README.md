@@ -43,7 +43,7 @@ spec:
 
 ## Install
 
-Put the archive (`PulzrGaugePanel-<version>.tar.gz`, from the releases) in a folder listed in the Perses server's `plugin.archive_paths`. To embed it, install the npm tarball from the same release: `npm install https://github.com/pulzar-net/perses-gauge-panel/releases/download/v0.3.0/pulzr-perses-gauge-panel-0.3.0.tgz`.
+Put the archive (`PulzrGaugePanel-<version>.tar.gz`, from the releases) in a folder listed in the Perses server's `plugin.archive_paths`. To embed it, install the npm tarball from the same release: `npm install https://github.com/pulzar-net/perses-gauge-panel/releases/download/v0.3.1/pulzr-perses-gauge-panel-0.3.1.tgz`.
 
 ## Development
 

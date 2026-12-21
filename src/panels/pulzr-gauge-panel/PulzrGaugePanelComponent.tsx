@@ -101,6 +101,9 @@ function Gauge(props: GaugeProps): ReactElement {
     value === undefined
       ? chartsTheme.noDataOption
       : {
+          // Perses's chart replaces its option whole on every new answer:
+          // animated, each refresh swept every needle up from nothing again.
+          animation: false,
           series: [
             {
               // One arc, as the SDK's board draws it: the band in its color, below and above it faded, and a needle
